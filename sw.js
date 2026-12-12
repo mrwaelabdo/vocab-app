@@ -1,6 +1,7 @@
 /* Offline support — Mr. Wael Abdo, English Class (vocabulary app) */
 var BUILD = '2026-12-12-2';
 var CACHE = 'vocab-app-' + BUILD;
+var MEDIA = 'vocab-media-v1';
 /* App shell only: the page (all words and pronunciation clips are inside it),
    the manifest and the icons. The story video is deliberately left out — it
    streams from the network when the phone is online. */
@@ -39,9 +40,28 @@ self.addEventListener('fetch', function (e) {
   var scopePath = self.registration.scope.replace(self.location.origin, '');
   if (url.pathname.indexOf(scopePath) !== 0) return;
 
-  /* The story video streams from the network; never cache it. */
-  if (req.destination === 'video' || req.destination === 'audio' ||
-      req.headers.has('range') || /\.(mp4|webm|ogg|m4a|mp3)$/i.test(url.pathname)) return;
+  /* Chapter videos: play from the network the first time and save the whole
+     file in the background, then serve it from the cache when offline. */
+  if (req.destination === 'video' || /\.mp4$/i.test(url.pathname)) {
+    e.respondWith((async function () {
+      var mc = await caches.open(MEDIA);
+      var key = url.pathname;
+      var hit = await mc.match(key);
+      if (hit) return hit;
+      var net = fetch(req);
+      e.waitUntil((async function () {
+        try {
+          var full = await fetch(url.href, { cache: 'default' });
+          if (full && full.ok && full.status === 200) {
+            try { await mc.put(key, full.clone()); } catch (err) {}
+          }
+        } catch (err) {}
+      })());
+      return net;
+    })());
+    return;
+  }
+  if (req.destination === 'audio' || /\.(webm|ogg|m4a|mp3)$/i.test(url.pathname)) return;
 
   var isPage = req.mode === 'navigate' ||
                (req.headers.get('accept') || '').indexOf('text/html') !== -1;
