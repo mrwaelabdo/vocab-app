@@ -1,5 +1,5 @@
 /* Offline support — Mr. Wael Abdo, English Class (vocabulary app) */
-var BUILD = '2026-12-12-1';
+var BUILD = '2026-12-12-2';
 var CACHE = 'vocab-app-' + BUILD;
 /* App shell only: the page (all words and pronunciation clips are inside it),
    the manifest and the icons. The story video is deliberately left out — it
@@ -11,7 +11,10 @@ self.addEventListener('install', function (e) {
   e.waitUntil((async function () {
     var c = await caches.open(CACHE);
     await Promise.all(SHELL.map(function (u) {
-      return c.add(new Request(u, { cache: 'reload' })).catch(function () {});
+      /* Default cache mode: the page and its icons were just fetched by the
+         browser, so this usually comes from the HTTP cache instead of
+         downloading the 7 MB page a second time on the student's data. */
+      return c.add(u).catch(function () {});
     }));
     await self.skipWaiting();
   })());
